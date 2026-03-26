@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Indio Assistant</title>
+  <style>
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      max-width: 600px; 
+      margin: 0 auto; 
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    #container {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    h1 { 
+      color: #007AFF; 
+      margin: 20px;
+      font-size: 24px;
+    }
+    #chat { 
+      border: 1px solid #e0e0e0; 
+      height: 500px; 
+      overflow-y: auto; 
+      padding: 20px; 
+      background: #fafafa;
+    }
+    .message { 
+      margin-bottom: 15px; 
+      display: flex;
+      gap: 10px;
+    }
+    .user { 
+      justify-content: flex-end; 
+    }
+    .bubble { 
+      display: inline-block; 
+      padding: 12px 16px; 
+      border-radius: 12px;
+      max-width: 80%;
+      word-wrap: break-word;
+    }
+    .user .bubble { 
+      background: #007AFF; 
+      color: white;
+      border-radius: 16px 2px 16px 16px;
+    }
+    .assistant .bubble { 
+      background: #e5e5ea; 
+      color: black;
+      border-radius: 2px 16px 16px 16px;
+    }
+    #inputContainer {
+      display: flex; 
+      gap: 10px;
+      padding: 15px;
+      border-top: 1px solid #e0e0e0;
+      background: white;
+    }
+    input { 
+      flex: 1; 
+      padding: 10px 16px; 
+      border-radius: 20px; 
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+    button { 
+      padding: 10px 24px; 
+      background: #007AFF; 
+      color: white; 
+      border: none; 
+      border-radius: 20px; 
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: #0051CC; }
+    .event {
+      background: #f0f8ff;
+      border-left: 4px solid #007AFF;
+      padding: 12px;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+    .event-title { font-weight: 600; color: #007AFF; }
+    .event-time { color: #666; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <h1>🎯 Indio Assistant</h1>
+    <div id="chat"></div>
+    <div id="inputContainer">
+      <input type="text" id="input" placeholder="What's on my schedule?" autofocus />
+      <button onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <script>
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('input');
+
+    function addMessage(text, sender) {
+      const div = document.createElement('div');
+      div.className = `message ${sender}`;
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.innerHTML = text;
+      div.appendChild(bubble);
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const message = input.value.trim();
+      if (!message) return;
+      
+      addMessage(message, 'user');
+      input.value = '';
+      
+      // Check if asking about schedule
+      if (message.toLowerCase().includes('schedule') || 
+          message.toLowerCase().includes('calendar') ||
+          message.toLowerCase().includes('on my') ||
+          message.toLowerCase().includes('what')) {
+        
+        try {
+          const res = await fetch('http://localhost:3000/api/calendar/events');
+          const events = await res.json();
+          
+          if (events.length > 0) {
+            let html = '📅 <strong>Your Upcoming Schedule:</strong><br>';
+            events.forEach(event => {
+              const startDate = new Date(event.start).toLocaleDateString('en-US', 
+                { weekday: 'short', month: 'short', day: 'numeric' });
+              const startTime = new Date(event.start).toLocaleTimeString('en-US', 
+                { hour: 'numeric', minute: '2-digit' });
+              html += `
+                <div class="event">
+                  <div class="event-title">${event.title}</div>
+                  <div class="event-time">📅 ${startDate} at ${startTime}</div>
+                </div>
+              `;
+            });
+            addMessage(html, 'assistant');
+          } else {
+            addMessage('📭 No upcoming events found.', 'assistant');
+          }
+        } catch (e) {
+          addMessage('⚠️ Could not fetch calendar. Make sure server is running on port 3000!', 'assistant');
+        }
+      } else {
+        addMessage('I can help with your schedule! Try asking: "What\'s on my schedule?" or "Show my calendar"', 'assistant');
+      }
+    }
+
+    input.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') sendMessage();
+    });
+
+    // Initial message
+    addMessage('Hi! I\'m Indio. Ask me about your schedule! 📅', 'assistant');
+  </script>
+</body>
+</html>
